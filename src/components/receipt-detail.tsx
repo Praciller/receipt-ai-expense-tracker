@@ -1,3 +1,4 @@
+import { formatCurrency } from '@/lib/format-currency';
 import Image from 'next/image';
 import type { ReceiptRecord } from '@/lib/receipt';
 
@@ -17,7 +18,7 @@ export function ReceiptDetail({ receipt }: { receipt: ReceiptRecord }) {
                   {item.name} × {item.quantity}
                 </span>
                 <span className="shrink-0 font-medium text-slate-900">
-                  {formatCurrency(item.total_price)}
+                  {formatCurrency(item.total_price, receipt.currency)}
                 </span>
               </li>
             ))}
@@ -72,11 +73,4 @@ export function ReceiptDetail({ receipt }: { receipt: ReceiptRecord }) {
       </div>
     </div>
   );
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-  }).format(value);
 }

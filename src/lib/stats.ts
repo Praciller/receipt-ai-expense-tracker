@@ -1,14 +1,18 @@
-import type { ReceiptRecord } from './receipt';
+import type { ReceiptCurrency, ReceiptRecord } from './receipt';
 
 export type StatsPeriod = 'week' | 'month' | 'year' | 'all';
 
 export function calculateReceiptStats(
   receipts: ReceiptRecord[],
   period: StatsPeriod,
+  currency: ReceiptCurrency,
   now = new Date(),
 ) {
   const startDate = getStartDate(period, now);
   const filtered = receipts.filter((receipt) => {
+    if (receipt.currency !== currency) {
+      return false;
+    }
     if (!startDate) {
       return true;
     }

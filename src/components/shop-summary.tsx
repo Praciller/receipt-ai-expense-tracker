@@ -1,9 +1,13 @@
+import { formatCurrency } from '@/lib/format-currency';
+import type { ReceiptCurrency } from '@/lib/receipt';
 import { Store } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 
 export function ShopSummary({
   shops,
+  currency,
 }: {
+  currency: ReceiptCurrency;
   shops: Array<{ name: string; amount: number }>;
 }) {
   return (
@@ -31,7 +35,7 @@ export function ShopSummary({
                   </span>
                 </span>
                 <span className="shrink-0 text-sm font-semibold text-slate-950">
-                  {formatCurrency(shop.amount)}
+                  {formatCurrency(shop.amount, currency)}
                 </span>
               </li>
             ))}
@@ -44,11 +48,4 @@ export function ShopSummary({
       </CardContent>
     </Card>
   );
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-  }).format(value);
 }
