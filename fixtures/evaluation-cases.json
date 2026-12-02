@@ -9,7 +9,7 @@
     "id": "thai-restaurant-service-charge",
     "description": "Synthetic Thai restaurant receipt with service charge.",
     "input": { "shop_name": "ร้านอาหารตัวอย่าง", "date": "13/06/68", "items": [{ "name": "อาหาร", "quantity": 1, "unit_price": 100, "total_price": 100 }], "subtotal": 100, "tax_amount": 7, "discount": 0, "service_charge": 10, "total_amount": 117, "category": "restaurant", "currency": "THB", "confidence": 0.9 },
-    "expected": { "success": true, "date": "2025-06-13", "warning_count": 1, "reconciliation_status": "review_required", "item_mismatch_count": 0 }
+    "expected": { "success": true, "date": "2025-06-13", "warning_count": 0, "reconciliation_status": "reconciled", "item_mismatch_count": 0 }
   },
   {
     "id": "english-usd",
@@ -57,7 +57,7 @@
     "id": "thai-vat-discount-source-evidence",
     "description": "Fictional Thai itemized receipt where VAT and a discount explain the grand total, with printed source evidence.",
     "input": { "shop_name": "ร้านเอกสารตัวอย่าง", "date": "28/02/2569", "items": [{ "name": "กระดาษ", "quantity": 1, "unit_price": 60, "total_price": 60 }, { "name": "ปากกา", "quantity": 2, "unit_price": 20, "total_price": 40 }], "subtotal": 100, "tax_amount": 7, "discount": 5, "service_charge": 0, "total_amount": 102, "tax_id": "0100000000000", "category": "office", "currency": "THB", "confidence": 0.91, "evidence": [{ "field": "total_amount", "text": "รวมทั้งสิ้น 102.00 บาท" }, { "field": "tax_amount", "text": "ภาษีมูลค่าเพิ่ม 7.00" }] },
-    "expected": { "success": true, "date": "2026-02-28", "warning_count": 1, "reconciliation_status": "review_required", "item_mismatch_count": 0 }
+    "expected": { "success": true, "date": "2026-02-28", "warning_count": 0, "reconciliation_status": "reconciled", "item_mismatch_count": 0 }
   },
   {
     "id": "thai-short-be-quantity-mismatch",

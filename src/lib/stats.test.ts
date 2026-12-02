@@ -67,7 +67,7 @@ const receipts: ReceiptRecord[] = [
 
 describe('calculateReceiptStats', () => {
   it('returns the required aggregate contract', () => {
-    const stats = calculateReceiptStats(receipts, 'all', new Date('2025-06-01T00:00:00.000Z'));
+    const stats = calculateReceiptStats(receipts, 'all', 'THB', new Date('2025-06-01T00:00:00.000Z'));
 
     expect(stats.total_spending).toBe(300);
     expect(stats.receipt_count).toBe(2);
@@ -76,5 +76,28 @@ describe('calculateReceiptStats', () => {
     expect(stats.spending_by_shop).toEqual([{ name: 'Cafe A', amount: 300 }]);
     expect(stats.monthly_spending).toEqual([{ date: '2025-05', amount: 300 }]);
     expect(stats.recent_receipts).toHaveLength(2);
+  });
+
+  it('keeps totals, breakdowns, and recent receipts within the requested currency', () => {
+    const usdReceipt: ReceiptRecord = {
+      ...receipts[0],
+      id: '3',
+      currency: 'USD',
+      total_amount: 10,
+    };
+    const mixed = [...receipts, usdReceipt];
+
+    expect(calculateReceiptStats(mixed, 'all', 'THB')).toEqual(
+      calculateReceiptStats(receipts, 'all', 'THB'),
+    );
+    expect(calculateReceiptStats(mixed, 'all', 'USD')).toEqual({
+      total_spending: 10,
+      receipt_count: 1,
+      average_receipt_amount: 10,
+      spending_by_category: [{ name: 'food', value: 10 }],
+      spending_by_shop: [{ name: 'Cafe A', amount: 10 }],
+      monthly_spending: [{ date: '2025-05', amount: 10 }],
+      recent_receipts: [usdReceipt],
+    });
   });
 });

@@ -1,5 +1,7 @@
 'use client';
 
+import { formatCurrency } from '@/lib/format-currency';
+import type { ReceiptCurrency } from '@/lib/receipt';
 import {
   CartesianGrid,
   Line,
@@ -13,7 +15,9 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 
 export function MonthlySpendingChart({
   data,
+  currency,
 }: {
+  currency: ReceiptCurrency;
   data: Array<{ date: string; amount: number }>;
 }) {
   return (
@@ -29,11 +33,11 @@ export function MonthlySpendingChart({
               <XAxis dataKey="date" tick={{ fontSize: 12 }} />
               <YAxis
                 tick={{ fontSize: 12 }}
-                tickFormatter={(value) => `฿${Number(value).toLocaleString()}`}
+                tickFormatter={(value) => formatCurrency(Number(value), currency)}
               />
               <Tooltip
                 formatter={(value) => [
-                  formatCurrency(Number(value)),
+                  formatCurrency(Number(value), currency),
                   'Spending',
                 ]}
               />
@@ -54,11 +58,4 @@ export function MonthlySpendingChart({
       </CardContent>
     </Card>
   );
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-  }).format(value);
 }

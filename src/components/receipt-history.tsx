@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCurrency } from '@/lib/format-currency';
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, ReceiptText, RefreshCw, Trash2 } from 'lucide-react';
 import { useReceipts } from '@/hooks/use-receipts';
@@ -110,7 +111,7 @@ export function ReceiptHistory({ refreshTrigger = 0 }: { refreshTrigger?: number
                       </span>
                       <span className="flex shrink-0 items-center gap-3">
                         <span className="font-semibold text-slate-950">
-                          {formatCurrency(receipt.total_amount)}
+                          {formatCurrency(receipt.total_amount, receipt.currency)}
                         </span>
                         {expanded ? (
                           <ChevronUp className="h-5 w-5" aria-hidden="true" />
@@ -172,12 +173,6 @@ export function ReceiptHistory({ refreshTrigger = 0 }: { refreshTrigger?: number
   );
 }
 
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-  }).format(value);
-}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('en-GB', {
