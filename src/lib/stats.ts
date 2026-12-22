@@ -8,6 +8,7 @@ export function calculateReceiptStats(
   currency: ReceiptCurrency,
   now = new Date(),
 ) {
+  const today = localDateKey(now);
   const startDate = getStartDate(period, now);
   const filtered = receipts.filter((receipt) => {
     if (receipt.currency !== currency) {
@@ -17,8 +18,7 @@ export function calculateReceiptStats(
       return true;
     }
 
-    const date = new Date(`${receipt.date}T00:00:00.000Z`);
-    return date >= startDate && date <= now;
+    return receipt.date >= startDate && receipt.date <= today;
   });
   const totalSpending = filtered.reduce(
     (sum, receipt) => sum + receipt.total_amount,
@@ -54,17 +54,30 @@ export function calculateReceiptStats(
   };
 }
 
+// Receipt dates are calendar values. Keep the browser's local day across DST changes.
+function localDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function getStartDate(period: StatsPeriod, now: Date) {
+  const start = new Date(now);
   switch (period) {
     case 'week':
-      return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      start.setDate(start.getDate() - 6);
+      break;
     case 'month':
-      return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      start.setDate(1);
+      break;
     case 'year':
-      return new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
+      start.setMonth(0, 1);
+      break;
     default:
       return null;
   }
+  return localDateKey(start);
 }
 
 function aggregate(

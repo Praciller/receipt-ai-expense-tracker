@@ -101,3 +101,22 @@ describe('calculateReceiptStats', () => {
     });
   });
 });
+
+describe('local calendar boundaries', () => {
+  it.each([
+    ['month', new Date(2026, 11, 1, 6), '2026-11-30', '2026-12-01'],
+    ['year', new Date(2027, 0, 1, 0, 1), '2026-12-31', '2027-01-01'],
+    ['week', new Date(2026, 11, 7, 0), '2026-11-30', '2026-12-01'],
+    ['week', new Date(2026, 2, 10, 23, 59), '2026-03-03', '2026-03-04'],
+  ] as const)('filters %s by local calendar dates at %s', (period, now, before, first) => {
+    const rows = [
+      { ...receipts[0], date: before },
+      { ...receipts[1], date: first },
+      { ...receipts[1], date: '2028-01-01' },
+      { ...receipts[0], date: first, currency: 'USD' as const },
+    ];
+    const stats = calculateReceiptStats(rows, period, 'THB', now);
+    expect(stats.total_spending).toBe(200);
+    expect(stats.recent_receipts).toEqual([rows[1]]);
+  });
+});
