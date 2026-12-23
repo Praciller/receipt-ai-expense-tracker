@@ -1,5 +1,7 @@
 'use client';
 
+import { formatCurrency } from '@/lib/format-currency';
+import type { ReceiptCurrency } from '@/lib/receipt';
 import { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useReceipts } from '@/hooks/use-receipts';
@@ -15,9 +17,15 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 export function Dashboard({ refreshTrigger = 0 }: { refreshTrigger?: number }) {
   const { receipts, isLoading, error, refresh } = useReceipts(refreshTrigger);
   const [period, setPeriod] = useState<StatsPeriod>('all');
+  const [selectedCurrency, setSelectedCurrency] = useState<ReceiptCurrency>('THB');
+  const currencies = useMemo(
+    () => [...new Set(receipts.map((receipt) => receipt.currency))].sort(),
+    [receipts],
+  );
+  const currency = currencies.includes(selectedCurrency) ? selectedCurrency : currencies[0] ?? 'THB';
   const stats = useMemo(
-    () => calculateReceiptStats(receipts, period),
-    [period, receipts],
+    () => calculateReceiptStats(receipts, period, currency),
+    [currency, period, receipts],
   );
 
   return (
@@ -62,25 +70,39 @@ export function Dashboard({ refreshTrigger = 0 }: { refreshTrigger?: number }) {
         <ErrorState message={error} onRetry={() => void refresh()} />
       ) : (
         <>
+          {currencies.length > 1 && (
+            <label className="flex w-fit items-center gap-3 text-sm font-medium text-slate-700">
+              Spending currency
+              <select
+                className="field"
+                value={currency}
+                onChange={(event) => setSelectedCurrency(event.target.value as ReceiptCurrency)}
+              >
+                {currencies.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <section
             aria-label="Expense summary"
             className="grid divide-y divide-slate-200 border-y border-slate-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0"
           >
-            <Summary label="Total spending" value={formatCurrency(stats.total_spending)} />
+            <Summary label="Total spending" value={formatCurrency(stats.total_spending, currency)} />
             <Summary label="Reviewed receipts" value={String(stats.receipt_count)} />
             <Summary
               label="Average receipt"
-              value={formatCurrency(stats.average_receipt_amount)}
+              value={formatCurrency(stats.average_receipt_amount, currency)}
             />
           </section>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <MonthlySpendingChart data={stats.monthly_spending} />
-            <CategoryChart data={stats.spending_by_category} />
+            <MonthlySpendingChart data={stats.monthly_spending} currency={currency} />
+            <CategoryChart data={stats.spending_by_category} currency={currency} />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <ShopSummary shops={stats.spending_by_shop} />
+            <ShopSummary shops={stats.spending_by_shop} currency={currency} />
             <Card>
               <CardHeader className="border-b border-slate-200">
                 <CardTitle>Recent receipts</CardTitle>
@@ -102,7 +124,7 @@ export function Dashboard({ refreshTrigger = 0 }: { refreshTrigger?: number }) {
                           </span>
                         </span>
                         <span className="shrink-0 font-semibold text-slate-950">
-                          {formatCurrency(receipt.total_amount)}
+                          {formatCurrency(receipt.total_amount, receipt.currency)}
                         </span>
                       </li>
                     ))}
@@ -139,11 +161,4 @@ function periodLabel(period: StatsPeriod) {
     month: 'This month',
     year: 'This year',
   }[period];
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-  }).format(value);
 }

@@ -12,7 +12,7 @@ The public deployment requires live provider configuration; without it, image up
 
 **Signal:** Thai/English receipt extraction with human review, schema validation, privacy-aware local storage, and analytics.
 
-[Repository](https://github.com/Praciller/receipt-ai-expense-tracker) · [Live demo](https://receipt-ai-expense-tracker-eta.vercel.app/) · [Dream Logs case study](https://dreamlogsdata.com/en/projects/receipt-ai-expense-tracker)
+[Repository](https://github.com/Praciller/receipt-ai-expense-tracker) · [Live demo](https://receipt-ai-expense-tracker-eta.vercel.app/)
 
 **What this demonstrates:** an always-available synthetic review preview · an optional fictional sample image through live extraction and human review · deterministic reconciliation warnings · browser-local persistence and analytics.
 
@@ -81,7 +81,7 @@ Amount flow is intentionally `AI extraction -> normalization -> deterministic re
 | --- | --- |
 | AI workflow | Separate server-side provider keys, configured route status, bounded failover, production fail-closed behavior, uncached live public sample, and local-only mock evaluation |
 | Validation | Zod/domain checks for dates, totals, currencies, exact-decimal item math, and review warnings |
-| Evaluation | Nine synthetic extraction cases with schema, reconciliation, and field-level metrics |
+| Evaluation | Twelve synthetic extraction cases with schema, reconciliation, and field-level metrics |
 | Storage | Browser-local IndexedDB repository with no default cloud database |
 | Privacy | No real receipts, OCR output, local databases, or provider keys belong in Git |
 | UX | Human review is required before any parsed receipt is saved |

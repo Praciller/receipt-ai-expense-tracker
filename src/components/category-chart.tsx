@@ -1,5 +1,7 @@
 'use client';
 
+import { formatCurrency } from '@/lib/format-currency';
+import type { ReceiptCurrency } from '@/lib/receipt';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 
@@ -7,7 +9,9 @@ const COLORS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#dc2626', '#475569'
 
 export function CategoryChart({
   data,
+  currency,
 }: {
+  currency: ReceiptCurrency;
   data: Array<{ name: string; value: number }>;
 }) {
   return (
@@ -34,7 +38,7 @@ export function CategoryChart({
                   />
                 ))}
               </Pie>
-              <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+              <Tooltip formatter={(value) => formatCurrency(Number(value), currency)} />
             </PieChart>
           </ResponsiveContainer>
         ) : (
@@ -66,11 +70,4 @@ function EmptyChart() {
       Save a receipt to build this breakdown.
     </div>
   );
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-  }).format(value);
 }
