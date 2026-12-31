@@ -3,10 +3,5 @@
   "version": 2,
   "framework": "nextjs",
   "buildCommand": "npm run build",
-  "installCommand": "npm install",
-  "git": {
-    "deploymentEnabled": {
-      "claude/project-thread-6izute": false
-    }
-  }
+  "installCommand": "npm install"
 }
