@@ -17,6 +17,7 @@ The review screen displays each returned source span beside its field name. If a
 - The result records `reconciliation_status`, per-item expected/extracted/delta evidence, mismatch count, aggregate deltas, and bounded warnings. Empty items produce `insufficient_evidence`; arithmetic mismatches produce `review_required` without changing extracted amounts.
 - A one-satang (`฿0.01`) tolerance is explicitly allowed for rounding. A difference may reflect a discount, tax, service charge, promotion, deposit, fee, or receipt rounding, so it is a review signal rather than an automatic error.
 - Subtotal and financial-breakdown mismatches also remain warnings when those fields are available.
+- `model_warnings` holds what the extraction returned and `reconciliation_warnings` holds what the app computed; `warnings` is both together. Each review edit recomputes the computed warnings and statuses with the same rules as saving, and leaves model warnings in place.
 - Unknown categories normalize to `other`.
 - Missing or invalid line items fail validation rather than being fabricated or silently repaired.
 - A failed provider path returns editable review-required placeholders when safe fallback is enabled.

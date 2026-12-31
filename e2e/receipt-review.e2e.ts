@@ -64,3 +64,83 @@ test.describe('line item editing', () => {
     await expect(page.getByText('No line items were readable.')).toBeVisible();
   });
 });
+
+test('saves the warnings and status shown after the last edit', async ({ page }) => {
+  // A synthetic provider result, answered in the browser: no inference runs.
+  await page.route('**/api/receipts/parse', (route) =>
+    route.fulfill({
+      json: {
+        receipt: {
+          shop_name: 'Synthetic Cafe',
+          date: '2025-06-13',
+          raw_date_text: '2025-06-13',
+          date_normalization: { calendar: 'gregorian', original_year: 2025, converted: false },
+          items: [{ name: 'Coffee', quantity: 2, unit_price: 10, total_price: 18 }],
+          subtotal: null,
+          tax_amount: null,
+          discount: null,
+          service_charge: null,
+          total_amount: 18,
+          tax_id: null,
+          category: 'food',
+          currency: 'THB',
+          confidence: 0.92,
+          notes: '',
+          warnings: ['1 line item does not match quantity × unit price.'],
+          model_warnings: [],
+          evidence: [],
+          reconciliation_status: 'review_required',
+          item_reconciliation: [
+            { item_index: 0, expected_total: 20, extracted_total: 18, delta: -2, matched: false },
+          ],
+          item_mismatch_count: 1,
+          item_total_delta: -2,
+          receipt_total_delta: 0,
+          reconciliation_warnings: ['1 line item does not match quantity × unit price.'],
+          parse_status: 'review_required',
+        },
+        provider_used: 'external',
+        model_used: 'synthetic-model',
+        cached: false,
+      },
+    }),
+  );
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Select image' })).toBeEnabled();
+  await page.getByLabel('Receipt image').setInputFiles({
+    name: 'synthetic.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('synthetic'),
+  });
+
+  const warning = page.getByText('1 line item does not match quantity × unit price.');
+  await expect(warning).toBeVisible();
+  await page.getByLabel('Item 1 unit price').fill('9');
+  await expect(warning).toBeHidden();
+  await expect(page.getByText('parsed', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save receipt' }).click();
+  await expect(page.getByText('Saved locally to expense history.')).toBeVisible();
+
+  const saved = await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('receipt-ledger');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction('receipts').objectStore('receipts').getAll();
+          all.onerror = () => reject(all.error);
+          all.onsuccess = () => resolve(all.result);
+        };
+      }),
+  );
+  expect(saved).toEqual([
+    expect.objectContaining({
+      warnings: [],
+      model_warnings: [],
+      reconciliation_warnings: [],
+      reconciliation_status: 'reconciled',
+      parse_status: 'parsed',
+    }),
+  ]);
+});

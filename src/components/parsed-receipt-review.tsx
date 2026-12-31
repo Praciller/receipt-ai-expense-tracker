@@ -3,7 +3,9 @@
 import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
+  getModelWarnings,
   RECEIPT_CATEGORIES,
+  recomputeReceiptReview,
   type ParsedReceipt,
   type ReceiptItem,
 } from '@/lib/receipt';
@@ -33,14 +35,12 @@ export function ParsedReceiptReview({
   onCancel,
 }: ParsedReceiptReviewProps) {
   const reconciliationWarnings = receipt.reconciliation_warnings ?? [];
-  const validationWarnings = receipt.warnings.filter(
-    (warning) => !reconciliationWarnings.includes(warning),
-  );
+  const modelWarnings = getModelWarnings(receipt);
 
   const setField = <K extends keyof ParsedReceipt>(
     field: K,
     value: ParsedReceipt[K],
-  ) => onChange({ ...receipt, [field]: value });
+  ) => onChange(recomputeReceiptReview({ ...receipt, [field]: value }));
 
   // Row identity is UI state only. It must not depend on editable values, or
   // typing would remount the input, and it is never saved with the receipt.
@@ -112,11 +112,11 @@ export function ParsedReceiptReview({
         </div>
       )}
 
-      {validationWarnings.length > 0 && (
+      {modelWarnings.length > 0 && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          <p className="font-semibold">Validation warnings</p>
+          <p className="font-semibold">Extraction warnings</p>
           <ul className="mt-1 list-disc pl-5">
-            {validationWarnings.map((warning) => <li key={warning}>{warning}</li>)}
+            {modelWarnings.map((warning) => <li key={warning}>{warning}</li>)}
           </ul>
         </div>
       )}

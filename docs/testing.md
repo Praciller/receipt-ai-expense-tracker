@@ -23,9 +23,10 @@ npm test -- src/lib/ai/router.test.ts
 npm test -- src/lib/ai/providers.test.ts
 npm test -- src/app/api/receipts/parse/route.test.ts
 npm test -- src/components/receipt-upload.test.tsx
+npm test -- src/components/parsed-receipt-review.test.tsx
 ```
 
-`npm run test:e2e` runs the receipt review in Chromium against a local dev server with synthetic data and no provider: multi-character Thai and English item names, and adding and removing rows.
+`npm run test:e2e` runs the receipt review in Chromium against a local dev server with synthetic data and no provider: multi-character Thai and English item names, adding and removing rows, and an edited receipt whose saved warnings and status match the review.
 
 `fake-indexeddb` runs the Dexie repository contract in Vitest.
 
