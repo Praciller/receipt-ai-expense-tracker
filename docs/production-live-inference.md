@@ -46,7 +46,9 @@ A Vercel Firewall rule named **Receipt AI Vision Free Quota** is currently enabl
 
 The endpoint also validates image MIME type and size. No paid model, key rotation, daily budget enforcement, or inference costs should be assumed safe solely because a rate limit exists. Use only an unbilled free-tier provider project, and verify the current account rate limits in each provider console.
 
-When a provider fallback succeeds, Vercel runtime logs contain only provider/model names, task, result category and sanitized HTTP status; they do **not** contain API keys, source images, receipt text, or raw provider errors. These diagnostics help distinguish rate limits (`http_429`), unavailable providers (`http_503`) and invalid model output (`invalid_schema`).
+When a provider fallback succeeds, Vercel runtime logs contain only provider/model names, task, result category and sanitized HTTP status; they do **not** contain API keys, source images, receipt text, or raw provider errors. These diagnostics help distinguish rate limits (`http_429`), unavailable providers (`http_503`), timeouts (`timeout`) and invalid model output (`invalid_schema`).
+
+When every provider fails, the same codes are logged as `[receipt-ai] all providers failed` with a `request_id` that the error response also returns. Any other unexpected error returns a generic HTTP 500 with a `request_id`, and the log holds only that id and the error type. Invalid requests keep HTTP 400 with a fixed message.
 
 Receipt images submitted to a live provider leave the browser and are sent to that provider for inference. Upload only non-sensitive images and follow the provider's current data handling terms.
 
