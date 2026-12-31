@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   RECEIPT_CATEGORIES,
@@ -40,6 +41,26 @@ export function ParsedReceiptReview({
     field: K,
     value: ParsedReceipt[K],
   ) => onChange({ ...receipt, [field]: value });
+
+  // Row identity is UI state only. It must not depend on editable values, or
+  // typing would remount the input, and it is never saved with the receipt.
+  const [rowIds, setRowIds] = useState(() => receipt.items.map((_, index) => index));
+  const nextRowId = useRef(receipt.items.length);
+
+  const addItem = () => {
+    const rowId = nextRowId.current;
+    nextRowId.current += 1;
+    setRowIds((ids) => [...ids, rowId]);
+    setField('items', [
+      ...receipt.items,
+      { name: '', quantity: 1, unit_price: 0, total_price: 0 },
+    ]);
+  };
+
+  const removeItem = (index: number) => {
+    setRowIds((ids) => ids.filter((_, itemIndex) => itemIndex !== index));
+    setField('items', receipt.items.filter((_, itemIndex) => itemIndex !== index));
+  };
 
   const updateItem = (index: number, patch: Partial<ReceiptItem>) => {
     const items = receipt.items.map((item, itemIndex) =>
@@ -216,12 +237,7 @@ export function ParsedReceiptReview({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() =>
-              setField('items', [
-                ...receipt.items,
-                { name: '', quantity: 1, unit_price: 0, total_price: 0 },
-              ])
-            }
+            onClick={addItem}
           >
             <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
             Add item
@@ -236,7 +252,7 @@ export function ParsedReceiptReview({
           <div className="space-y-3">
             {receipt.items.map((item, index) => (
               <div
-                key={`${index}-${item.name}`}
+                key={rowIds[index]}
                 className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_80px_110px_110px_44px]"
               >
                 <input
@@ -287,12 +303,7 @@ export function ParsedReceiptReview({
                   variant="ghost"
                   size="icon"
                   aria-label={`Remove item ${index + 1}`}
-                  onClick={() =>
-                    setField(
-                      'items',
-                      receipt.items.filter((_, itemIndex) => itemIndex !== index),
-                    )
-                  }
+                  onClick={() => removeItem(index)}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
