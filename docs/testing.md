@@ -6,6 +6,8 @@
 npm run lint
 npm test
 npm run build
+npx playwright install chromium
+npm run test:e2e
 npm audit --audit-level=high
 python scripts/test_repo_guardrails.py
 python scripts/check_repo_guardrails.py
@@ -21,7 +23,10 @@ npm test -- src/lib/ai/router.test.ts
 npm test -- src/lib/ai/providers.test.ts
 npm test -- src/app/api/receipts/parse/route.test.ts
 npm test -- src/components/receipt-upload.test.tsx
+npm test -- src/components/parsed-receipt-review.test.tsx
 ```
+
+`npm run test:e2e` runs the receipt review in Chromium against a local dev server with synthetic data and no provider: multi-character Thai and English item names, adding and removing rows, and an edited receipt whose saved warnings and status match the review.
 
 `fake-indexeddb` runs the Dexie repository contract in Vitest.
 

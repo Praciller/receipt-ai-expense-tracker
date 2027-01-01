@@ -62,7 +62,10 @@ export interface ParsedReceipt {
   currency: ReceiptCurrency;
   confidence: number;
   notes: string;
+  /** Model and computed warnings together. Derived, so never edit it directly. */
   warnings: string[];
+  /** Missing on records saved before it existed; read it with getModelWarnings. */
+  model_warnings?: string[];
   evidence: ReceiptEvidence[];
   reconciliation_status: ReconciliationStatus;
   item_reconciliation: ItemReconciliation[];
@@ -121,6 +124,7 @@ const parsedReceiptSchema = z.object({
   confidence: z.number().min(0).max(1),
   notes: z.string().trim().max(2000),
   warnings: z.array(z.string().trim().min(1).max(500)).max(100),
+  model_warnings: z.array(z.string().trim().min(1).max(500)).max(100),
   evidence: z.array(evidenceSchema).max(100),
   reconciliation_status: z.enum([
     'reconciled',
@@ -455,57 +459,32 @@ function optionalAmount(value: unknown): number | null {
   return toNumber(value);
 }
 
-export function validateAndNormalizeReceipt(
-  value: unknown,
-): { success: true; data: ParsedReceipt } | { success: false; error: string } {
-  if (!value || typeof value !== 'object') {
-    return { success: false, error: 'Receipt output must be an object.' };
-  }
+type ReceiptAmounts = Pick<
+  ParsedReceipt,
+  | 'items'
+  | 'subtotal'
+  | 'tax_amount'
+  | 'discount'
+  | 'service_charge'
+  | 'total_amount'
+  | 'currency'
+>;
 
-  const raw = value as Record<string, unknown>;
-  const normalizedDate = normalizeReceiptDateWithMetadata(raw.date);
-  const totalAmount = toNumber(raw.total_amount);
-  const confidence = toNumber(raw.confidence) ?? 0;
-  const shopName = typeof raw.shop_name === 'string' ? raw.shop_name.trim() : '';
-  const taxId =
-    typeof raw.tax_id === 'string' && raw.tax_id.trim() ? raw.tax_id.trim() : null;
+type Reconciliation = Pick<
+  ParsedReceipt,
+  | 'reconciliation_status'
+  | 'item_reconciliation'
+  | 'item_mismatch_count'
+  | 'item_total_delta'
+  | 'receipt_total_delta'
+  | 'reconciliation_warnings'
+>;
 
-  if (!normalizedDate) {
-    return { success: false, error: 'Receipt date is missing or invalid.' };
-  }
-
-  if (!shopName) {
-    return { success: false, error: 'Shop name is required.' };
-  }
-
-  if (totalAmount === null || totalAmount < 0) {
-    return { success: false, error: 'Total amount must be non-negative.' };
-  }
-  if (confidence < 0 || confidence > 1) {
-    return { success: false, error: 'Confidence must be between 0 and 1.' };
-  }
-
-  const currency =
-    typeof raw.currency === 'string' ? raw.currency.trim().toUpperCase() : '';
-  if (!RECEIPT_CURRENCIES.includes(currency as ReceiptCurrency)) {
-    return { success: false, error: 'Receipt currency is unsupported.' };
-  }
-
-  const normalizedItems = normalizeItems(raw.items);
-  if (!normalizedItems.success) {
-    return normalizedItems;
-  }
-  const items = normalizedItems.items;
-  const subtotal = optionalAmount(raw.subtotal);
-  const taxAmount = optionalAmount(raw.tax_amount);
-  const discount = optionalAmount(raw.discount);
-  const serviceCharge = optionalAmount(raw.service_charge);
-  const financialAmounts = [subtotal, taxAmount, discount, serviceCharge];
-  if (financialAmounts.some((amount) => amount !== null && amount < 0)) {
-    return { success: false, error: 'Receipt amounts must be non-negative.' };
-  }
-
-  const totalDecimal = exactDecimal(totalAmount);
+function reconcileAmounts(
+  amounts: ReceiptAmounts,
+): { success: true; data: Reconciliation } | { success: false; error: string } {
+  const { items, subtotal, tax_amount, discount, service_charge } = amounts;
+  const totalDecimal = exactDecimal(amounts.total_amount);
   if (!totalDecimal || !isBoundedAmount(totalDecimal)) {
     return {
       success: false,
@@ -543,7 +522,7 @@ export function validateAndNormalizeReceipt(
     };
   }
 
-  const optionalAmountDecimals = financialAmounts.map((amount) =>
+  const optionalAmountDecimals = [subtotal, tax_amount, discount, service_charge].map((amount) =>
     amount === null ? null : exactDecimal(amount),
   );
   if (
@@ -556,10 +535,6 @@ export function validateAndNormalizeReceipt(
       error: 'Receipt amount exceeds the supported reconciliation bound.',
     };
   }
-
-  const warnings = Array.isArray(raw.warnings)
-    ? raw.warnings.filter((warning): warning is string => typeof warning === 'string' && Boolean(warning.trim())).map((warning) => warning.trim())
-    : [];
 
   const itemReconciliation = itemDecimals.map(
     ({ totalPrice }, itemIndex) => {
@@ -629,7 +604,7 @@ export function validateAndNormalizeReceipt(
         ? 'adjusted receipt total'
         : 'receipt total';
     reconciliationWarnings.push(
-      `Line-item sum differs from ${basis} by ${formatMoney(receiptTotalDelta, currency as ReceiptCurrency)}.`,
+      `Line-item sum differs from ${basis} by ${formatMoney(receiptTotalDelta, amounts.currency)}.`,
     );
   }
   let financialBreakdownMismatch = false;
@@ -658,7 +633,144 @@ export function validateAndNormalizeReceipt(
       ? 'reconciled'
       : 'review_required';
   const reconciliationEvidenceWarnings = [...new Set(reconciliationWarnings)];
-  const allWarnings = [...new Set([...warnings, ...reconciliationEvidenceWarnings])];
+
+  return {
+    success: true,
+    data: {
+      reconciliation_status: reconciliationStatus,
+      item_reconciliation: itemReconciliation,
+      item_mismatch_count: itemMismatchCount,
+      item_total_delta: decimalToNumber(itemTotalDelta)!,
+      receipt_total_delta: decimalToNumber(receiptTotalDelta)!,
+      reconciliation_warnings: reconciliationEvidenceWarnings,
+    },
+  };
+}
+
+function cleanWarnings(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const warnings = value
+    .filter((warning): warning is string => typeof warning === 'string')
+    .map((warning) => warning.trim())
+    .filter(Boolean);
+  return [...new Set(warnings)];
+}
+
+/**
+ * Warnings that came with the extraction, without the ones this app computed.
+ * Provider output and records saved before `model_warnings` existed only have
+ * the combined `warnings` list, so remove the known computed ones from it.
+ */
+export function getModelWarnings(receipt: {
+  warnings?: unknown;
+  model_warnings?: unknown;
+  reconciliation_warnings?: unknown;
+}): string[] {
+  if (Array.isArray(receipt.model_warnings)) {
+    return cleanWarnings(receipt.model_warnings);
+  }
+  const computed = cleanWarnings(receipt.reconciliation_warnings);
+  return cleanWarnings(receipt.warnings).filter((warning) => !computed.includes(warning));
+}
+
+function deriveReview(modelWarnings: string[], computedWarnings: string[], confidence: number) {
+  const warnings = [...new Set([...modelWarnings, ...computedWarnings])];
+  const parseStatus: ParseStatus =
+    confidence >= 0.65 && warnings.length === 0 ? 'parsed' : 'review_required';
+  return { warnings, model_warnings: modelWarnings, parse_status: parseStatus };
+}
+
+/**
+ * Recomputes warnings and status after an edit, with the same rules as saving.
+ * Amounts that saving would reject are reported as a computed warning.
+ */
+export function recomputeReceiptReview(receipt: ParsedReceipt): ParsedReceipt {
+  const result = reconcileAmounts(receipt);
+  const reconciliation: Reconciliation = result.success
+    ? result.data
+    : {
+        reconciliation_status: 'review_required',
+        item_reconciliation: [],
+        item_mismatch_count: 0,
+        item_total_delta: 0,
+        receipt_total_delta: 0,
+        reconciliation_warnings: [result.error],
+      };
+  return {
+    ...receipt,
+    ...reconciliation,
+    ...deriveReview(
+      getModelWarnings(receipt),
+      reconciliation.reconciliation_warnings,
+      receipt.confidence,
+    ),
+  };
+}
+
+export function validateAndNormalizeReceipt(
+  value: unknown,
+): { success: true; data: ParsedReceipt } | { success: false; error: string } {
+  if (!value || typeof value !== 'object') {
+    return { success: false, error: 'Receipt output must be an object.' };
+  }
+
+  const raw = value as Record<string, unknown>;
+  const normalizedDate = normalizeReceiptDateWithMetadata(raw.date);
+  const totalAmount = toNumber(raw.total_amount);
+  const confidence = toNumber(raw.confidence) ?? 0;
+  const shopName = typeof raw.shop_name === 'string' ? raw.shop_name.trim() : '';
+  const taxId =
+    typeof raw.tax_id === 'string' && raw.tax_id.trim() ? raw.tax_id.trim() : null;
+
+  if (!normalizedDate) {
+    return { success: false, error: 'Receipt date is missing or invalid.' };
+  }
+
+  if (!shopName) {
+    return { success: false, error: 'Shop name is required.' };
+  }
+
+  if (totalAmount === null || totalAmount < 0) {
+    return { success: false, error: 'Total amount must be non-negative.' };
+  }
+  if (confidence < 0 || confidence > 1) {
+    return { success: false, error: 'Confidence must be between 0 and 1.' };
+  }
+
+  const currency =
+    typeof raw.currency === 'string' ? raw.currency.trim().toUpperCase() : '';
+  if (!RECEIPT_CURRENCIES.includes(currency as ReceiptCurrency)) {
+    return { success: false, error: 'Receipt currency is unsupported.' };
+  }
+
+  const normalizedItems = normalizeItems(raw.items);
+  if (!normalizedItems.success) {
+    return normalizedItems;
+  }
+  const items = normalizedItems.items;
+  const subtotal = optionalAmount(raw.subtotal);
+  const taxAmount = optionalAmount(raw.tax_amount);
+  const discount = optionalAmount(raw.discount);
+  const serviceCharge = optionalAmount(raw.service_charge);
+  const financialAmounts = [subtotal, taxAmount, discount, serviceCharge];
+  if (financialAmounts.some((amount) => amount !== null && amount < 0)) {
+    return { success: false, error: 'Receipt amounts must be non-negative.' };
+  }
+
+  const reconciliation = reconcileAmounts({
+    items,
+    subtotal,
+    tax_amount: taxAmount,
+    discount,
+    service_charge: serviceCharge,
+    total_amount: totalAmount,
+    currency: currency as ReceiptCurrency,
+  });
+  if (!reconciliation.success) {
+    return reconciliation;
+  }
 
   const evidence = Array.isArray(raw.evidence)
     ? raw.evidence.flatMap((candidate) => {
@@ -688,16 +800,13 @@ export function validateAndNormalizeReceipt(
     currency,
     confidence,
     notes: typeof raw.notes === 'string' ? raw.notes : '',
-    warnings: allWarnings,
     evidence,
-    reconciliation_status: reconciliationStatus,
-    item_reconciliation: itemReconciliation,
-    item_mismatch_count: itemMismatchCount,
-    item_total_delta: decimalToNumber(itemTotalDelta)!,
-    receipt_total_delta: decimalToNumber(receiptTotalDelta)!,
-    reconciliation_warnings: reconciliationEvidenceWarnings,
-    parse_status:
-      confidence >= 0.65 && allWarnings.length === 0 ? 'parsed' : 'review_required',
+    ...reconciliation.data,
+    ...deriveReview(
+      getModelWarnings(raw),
+      reconciliation.data.reconciliation_warnings,
+      confidence,
+    ),
   });
 
   if (!normalized.success) {

@@ -443,6 +443,55 @@ describe('validateAndNormalizeReceipt', () => {
     }
   });
 
+  describe('model and computed warnings', () => {
+    const LINE_WARNING = '1 line item does not match quantity × unit price.';
+    const extracted = {
+      shop_name: 'Synthetic Warning Shop',
+      date: '2025-01-01',
+      items: [{ name: 'Item', quantity: 2, unit_price: 10, total_price: 18 }],
+      total_amount: 18,
+      category: 'shopping',
+      currency: 'THB',
+      confidence: 0.9,
+      warnings: ['Synthetic model note.'],
+    };
+    const normalize = (value: unknown) => {
+      const result = validateAndNormalizeReceipt(value);
+      if (!result.success) throw new Error(result.error);
+      return result.data;
+    };
+    const corrected = [{ name: 'Item', quantity: 2, unit_price: 9, total_price: 18 }];
+
+    it('drops a computed warning once the amounts are corrected, but keeps the model warning', () => {
+      const first = normalize(extracted);
+      expect(first.model_warnings).toEqual(['Synthetic model note.']);
+      expect(first.reconciliation_warnings).toEqual([LINE_WARNING]);
+      expect(first.warnings).toEqual(['Synthetic model note.', LINE_WARNING]);
+
+      const second = normalize({ ...first, items: corrected });
+      expect(second.model_warnings).toEqual(['Synthetic model note.']);
+      expect(second.reconciliation_warnings).toEqual([]);
+      expect(second.warnings).toEqual(['Synthetic model note.']);
+      expect(second.reconciliation_status).toBe('reconciled');
+    });
+
+    it('separates the warnings of a record saved before model warnings had their own field', () => {
+      const legacy: Record<string, unknown> = { ...normalize(extracted), items: corrected };
+      delete legacy.model_warnings;
+
+      const result = normalize(legacy);
+      expect(result.model_warnings).toEqual(['Synthetic model note.']);
+      expect(result.warnings).toEqual(['Synthetic model note.']);
+    });
+
+    it('keeps a model warning whose text equals a computed one', () => {
+      const first = normalize({ ...extracted, warnings: [LINE_WARNING] });
+      const second = normalize({ ...first, items: corrected });
+      expect(second.warnings).toEqual([LINE_WARNING]);
+      expect(second.reconciliation_warnings).toEqual([]);
+    });
+  });
+
   it('rejects unsupported currencies instead of silently coercing them', () => {
     const result = validateAndNormalizeReceipt({
       shop_name: 'Unsupported Currency Shop',

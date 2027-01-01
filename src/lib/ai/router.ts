@@ -7,6 +7,7 @@ import {
 } from '../receipt';
 import { getFileParseCache } from './cache';
 import { RECEIPT_PROMPT } from './prompt';
+import { PROVIDER_HTTP_ERROR, PROVIDER_TIMEOUT_ERROR } from './provider-diagnostics';
 import { getConfiguredProviders } from './providers';
 
 export type AiProviderName = 'external';
@@ -399,10 +400,17 @@ function clampInteger(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, Math.floor(value)));
 }
 
+// Keep only known-safe text: other errors can quote the upstream response.
 function normalizedProviderError(error: unknown) {
-  return error instanceof Error && error.name === 'TimeoutError'
-    ? 'Provider request timed out.'
-    : 'Provider request failed.';
+  if (error instanceof Error) {
+    if (error.name === 'TimeoutError') {
+      return PROVIDER_TIMEOUT_ERROR;
+    }
+    if (PROVIDER_HTTP_ERROR.test(error.message)) {
+      return error.message;
+    }
+  }
+  return 'Provider request failed.';
 }
 
 export class ReceiptParseError extends Error {

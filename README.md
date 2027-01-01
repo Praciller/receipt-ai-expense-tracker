@@ -73,7 +73,7 @@ Amount flow is intentionally `AI extraction -> normalization -> deterministic re
 | Validation | Zod plus domain normalization |
 | Persistence | IndexedDB through Dexie.js |
 | Analytics | Client-side aggregation and Recharts |
-| Testing | Vitest, Testing Library, fake-indexeddb |
+| Testing | Vitest, Testing Library, fake-indexeddb, Playwright |
 
 ## Key Engineering Evidence
 
@@ -225,6 +225,8 @@ npm run test:api
 npm run test:storage
 npm run test:evaluation
 npm run build
+npx playwright install chromium
+npm run test:e2e
 npm run guardrails
 ```
 
